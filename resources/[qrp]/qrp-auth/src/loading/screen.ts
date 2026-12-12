@@ -158,7 +158,12 @@ let paint = () => {
   const ready = value >= 100;
   langGroup.inert = ready;
   langGroup.setAttribute("aria-hidden", String(ready));
+  const becameReady = ready && !screen.classList.contains("is-ready");
   screen.classList.toggle("is-ready", ready);
+  if (becameReady) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.focus();
+  }
   offer.setAttribute("aria-hidden", String(!ready));
   offerBefore.textContent = text.enterBefore;
   offerKey.textContent = text.enterKey;
@@ -407,3 +412,4 @@ bindLogin(screen, () => screen.classList.contains("is-ready"), () => handover.lo
   paint();
 });
 paint();
+window.focus();

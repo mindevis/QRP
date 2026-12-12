@@ -191,16 +191,27 @@
       button.setAttribute("aria-pressed", String(button.dataset.locale === locale));
     });
   }
-  async function post(name) {
+  function callbackTarget() {
     const host = window;
-    if (!host.GetParentResourceName) return null;
-    const response = await fetch(`https://${host.GetParentResourceName()}/${name}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=UTF-8" },
-      body: "{}"
-    });
-    if (!response.ok) return null;
-    return response.json();
+    if (!host.GetParentResourceName) return "";
+    const named = host.GetParentResourceName();
+    if (named && named !== "loadingScreen") return named;
+    return location.host && location.host !== "loadingScreen" ? location.host : "qrp-auth";
+  }
+  async function post(name) {
+    const target = callbackTarget();
+    if (!target) return null;
+    try {
+      const response = await fetch(`https://${target}/${name}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=UTF-8" },
+        body: "{}"
+      });
+      if (!response.ok) return null;
+      return response.json();
+    } catch {
+      return null;
+    }
   }
   function buildLogin(session, locale) {
     const root = el("div", "qrp-enter");
@@ -239,8 +250,17 @@
   function bindLogin(screen, ready, login, locale, setLocale) {
     let open = false;
     let busy = false;
-    window.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.repeat || open || !ready()) return;
+    let signIn = () => {
+    };
+    const enter = (event) => event.code === "Enter" || event.key === "Enter" || event.keyCode === 13;
+    const openFrom = (event) => {
+      if (!enter(event) || !ready()) return;
+      if (open) {
+        if (event.type !== "keydown" || event.repeat) return;
+        event.preventDefault();
+        signIn();
+        return;
+      }
       const session = readSession(login());
       if (!session) return;
       event.preventDefault();
@@ -248,7 +268,7 @@
       const view = buildLogin(session, locale());
       screen.classList.add("is-login");
       screen.append(view.root);
-      const signIn = () => {
+      signIn = () => {
         if (busy) return;
         busy = true;
         void post("login").finally(() => {
@@ -270,7 +290,9 @@
         setLocale(next);
         paintLocale(view.root, next);
       });
-    });
+    };
+    window.addEventListener("keydown", openFrom, true);
+    window.addEventListener("keyup", openFrom, true);
   }
   var svgNs, paths, text;
   var init_view = __esm({
@@ -586,7 +608,12 @@
         const ready = value >= 100;
         langGroup.inert = ready;
         langGroup.setAttribute("aria-hidden", String(ready));
+        const becameReady = ready && !screen.classList.contains("is-ready");
         screen.classList.toggle("is-ready", ready);
+        if (becameReady) {
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          window.focus();
+        }
         offer.setAttribute("aria-hidden", String(!ready));
         offerBefore.textContent = text2.enterBefore;
         offerKey.textContent = text2.enterKey;
@@ -817,6 +844,7 @@
         paint();
       });
       paint();
+      window.focus();
     }
   });
   require_screen();

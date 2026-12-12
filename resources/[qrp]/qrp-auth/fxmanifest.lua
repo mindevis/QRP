@@ -11,8 +11,10 @@ dependency 'qrp-core'
 loadscreen 'nui/loading/index.html'
 loadscreen_manual_shutdown 'yes'
 loadscreen_cursor 'yes'
+ui_page 'nui/blank.html'
 
 files {
+  'nui/blank.html',
   'nui/loading/index.html',
   'nui/loading/style.css',
   'nui/loading/enter.css',

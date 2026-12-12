@@ -217,16 +217,28 @@ function paintLocale(root: HTMLElement, locale: LocaleId) {
   });
 }
 
-async function post(name: string) {
+function callbackTarget() {
   const host = window as Window & { GetParentResourceName?: () => string };
-  if (!host.GetParentResourceName) return null;
-  const response = await fetch(`https://${host.GetParentResourceName()}/${name}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json; charset=UTF-8" },
-    body: "{}",
-  });
-  if (!response.ok) return null;
-  return response.json() as Promise<unknown>;
+  if (!host.GetParentResourceName) return "";
+  const named = host.GetParentResourceName();
+  if (named && named !== "loadingScreen") return named;
+  return location.host && location.host !== "loadingScreen" ? location.host : "qrp-auth";
+}
+
+async function post(name: string) {
+  const target = callbackTarget();
+  if (!target) return null;
+  try {
+    const response = await fetch(`https://${target}/${name}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: "{}",
+    });
+    if (!response.ok) return null;
+    return response.json() as Promise<unknown>;
+  } catch {
+    return null;
+  }
 }
 
 function buildLogin(session: LoginView, locale: LocaleId) {
@@ -273,8 +285,16 @@ export function bindLogin(
 ) {
   let open = false;
   let busy = false;
-  window.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.repeat || open || !ready()) return;
+  let signIn = () => {};
+  const enter = (event: KeyboardEvent) => event.code === "Enter" || event.key === "Enter" || event.keyCode === 13;
+  const openFrom = (event: KeyboardEvent) => {
+    if (!enter(event) || !ready()) return;
+    if (open) {
+      if (event.type !== "keydown" || event.repeat) return;
+      event.preventDefault();
+      signIn();
+      return;
+    }
     const session = readSession(login());
     if (!session) return;
     event.preventDefault();
@@ -282,7 +302,7 @@ export function bindLogin(
     const view = buildLogin(session, locale());
     screen.classList.add("is-login");
     screen.append(view.root);
-    const signIn = () => {
+    signIn = () => {
       if (busy) return;
       busy = true;
       void post("login").finally(() => { busy = false; });
@@ -300,5 +320,7 @@ export function bindLogin(
       setLocale(next);
       paintLocale(view.root, next);
     });
-  });
+  };
+  window.addEventListener("keydown", openFrom, true);
+  window.addEventListener("keyup", openFrom, true);
 }
