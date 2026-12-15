@@ -792,18 +792,18 @@
           return iife(
             (otel2, rawTracer2) => rawTracer2.startActiveSpan(
               name,
-              (span) => {
+              (span2) => {
                 try {
-                  return fn(span);
+                  return fn(span2);
                 } catch (e) {
-                  span.setStatus({
+                  span2.setStatus({
                     code: otel2.SpanStatusCode.ERROR,
                     message: e instanceof Error ? e.message : "Unknown error"
                     // eslint-disable-line no-instanceof/no-instanceof
                   });
                   throw e;
                 } finally {
-                  span.end();
+                  span2.end();
                 }
               }
             ),
@@ -986,9 +986,9 @@
           return this;
         }
         toQuery(config2) {
-          return tracer.startActiveSpan("drizzle.buildSQL", (span) => {
+          return tracer.startActiveSpan("drizzle.buildSQL", (span2) => {
             const query = this.buildQueryFromSourceParams(this.queryChunks, config2);
-            span?.setAttributes({
+            span2?.setAttributes({
               "drizzle.query.text": query.sql,
               "drizzle.query.params": JSON.stringify(query.params)
             });
@@ -1200,10 +1200,10 @@
         }
       };
       ((sql2) => {
-        function empty() {
+        function empty2() {
           return new SQL([]);
         }
-        sql2.empty = empty;
+        sql2.empty = empty2;
         function fromList(list) {
           return new SQL(list);
         }
@@ -8610,15 +8610,15 @@ ${content.join("\n")}
       PROVEN = 2;
       open = [];
       memo = {
-        alloc(_inst, payload, empty) {
+        alloc(_inst, payload, empty2) {
           const bucket = handoff;
           if (!bucket)
-            return empty;
+            return empty2;
           handoff = void 0;
-          const entry = { value: empty, issues: null };
+          const entry = { value: empty2, issues: null };
           bucket.set(payload.value, entry);
           open.push(entry);
-          return empty;
+          return empty2;
         },
         guard(inst) {
           var _a3;
@@ -24308,6 +24308,308 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   });
 
+  // resources/[qrp]/qrp-database/src/registry.ts
+  function itemId(value) {
+    const id = Number(value);
+    return Number.isInteger(id) && id > 0 && id < 1e5 ? id : 0;
+  }
+  function settingKey(value) {
+    return typeof value === "string" && /^[a-z0-9-]{1,40}$/.test(value) ? value : "";
+  }
+  async function listServerItems(database) {
+    const rows = await database.query("select item_id from server_items order by item_id", []);
+    return rows.flatMap((row) => {
+      const id = itemId(row.item_id);
+      return id ? [id] : [];
+    });
+  }
+  async function addServerItem(database, value) {
+    const id = itemId(value);
+    if (!id) return null;
+    await database.query("insert into server_items (item_id) values ($1) on conflict (item_id) do nothing", [id]);
+    return id;
+  }
+  async function removeServerItem(database, value) {
+    const id = itemId(value);
+    if (!id) return null;
+    await database.query("delete from server_items where item_id = $1", [id]);
+    return id;
+  }
+  function vehicleModel(value) {
+    const model = typeof value === "string" ? value.toLowerCase() : "";
+    return /^[a-z0-9_]{2,32}$/.test(model) ? model : "";
+  }
+  async function listServerVehicles(database) {
+    const rows = await database.query("select model from server_vehicles order by model", []);
+    return rows.flatMap((row) => {
+      const model = vehicleModel(row.model);
+      return model ? [model] : [];
+    });
+  }
+  async function addServerVehicle(database, value) {
+    const model = vehicleModel(value);
+    if (!model) return null;
+    await database.query("insert into server_vehicles (model) values ($1) on conflict (model) do nothing", [model]);
+    return model;
+  }
+  async function removeServerVehicle(database, value) {
+    const model = vehicleModel(value);
+    if (!model) return null;
+    await database.query("delete from server_vehicles where model = $1", [model]);
+    return model;
+  }
+  function paintId(value) {
+    const color = Number(value);
+    return Number.isInteger(color) && color >= 0 && color <= 159 ? color : -1;
+  }
+  function issuedId(value) {
+    const id = Number(value);
+    return Number.isInteger(id) && id > 0 && id < 1e9 ? id : 0;
+  }
+  function issuedRow(row) {
+    const id = issuedId(row.id);
+    const model = vehicleModel(row.model);
+    const body = paintId(row.body);
+    const extra = paintId(row.extra);
+    const netId = Number(row.net_id);
+    if (!id || !model || body < 0 || extra < 0) return null;
+    return { id, model, body, extra, netId: Number.isInteger(netId) && netId > 0 ? netId : 0 };
+  }
+  async function listIssuedVehicles(database) {
+    const rows = await database.query("select id, model, body, extra, net_id from issued_vehicles order by id", []);
+    return rows.flatMap((row) => {
+      const issued = issuedRow(row);
+      return issued ? [issued] : [];
+    });
+  }
+  async function readIssuedVehicle(database, value) {
+    const id = issuedId(value);
+    if (!id) return null;
+    const rows = await database.query("select id, model, body, extra, net_id from issued_vehicles where id = $1", [id]);
+    return rows[0] ? issuedRow(rows[0]) : null;
+  }
+  async function issueVehicle(database, model, body, extra, netId) {
+    const name = vehicleModel(model);
+    const paint = paintId(body);
+    const second = paintId(extra);
+    const net = Number(netId);
+    if (!name || paint < 0 || second < 0) return null;
+    const rows = await database.query(
+      "insert into issued_vehicles (model, body, extra, net_id) values ($1, $2, $3, $4) returning id",
+      [name, paint, second, Number.isInteger(net) && net > 0 ? net : 0]
+    );
+    return issuedId(rows[0]?.id) || null;
+  }
+  async function revokeIssuedVehicle(database, value) {
+    const id = issuedId(value);
+    if (!id) return null;
+    await database.query("delete from issued_vehicles where id = $1", [id]);
+    return id;
+  }
+  async function saveItemCatalog(database, value) {
+    if (!Array.isArray(value)) return 0;
+    const items = value.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const row = item;
+      const id = itemId(row.id);
+      if (!id || typeof row.name !== "string" || !row.name.trim()) return [];
+      return [{ id, name: row.name.trim().slice(0, 120), type: typeof row.type === "string" ? row.type.trim().slice(0, 40) : "" }];
+    });
+    if (!items.length) return 0;
+    await database.query(
+      `insert into item_catalog (item_id, name, type)
+     select * from unnest($1::int[], $2::text[], $3::text[])
+     on conflict (item_id) do update set name = excluded.name, type = excluded.type`,
+      [items.map((item) => item.id), items.map((item) => item.name), items.map((item) => item.type)]
+    );
+    await database.query("delete from item_catalog where not (item_id = any($1::int[]))", [items.map((item) => item.id)]);
+    return items.length;
+  }
+  async function readSetting(database, key) {
+    const name = settingKey(key);
+    if (!name) return "";
+    const rows = await database.query("select value from server_settings where key = $1", [name]);
+    const value = rows[0]?.value;
+    return typeof value === "string" ? value : "";
+  }
+  function hairKey(kind, sex, drawable) {
+    const part = typeof kind === "string" && kinds.has(kind) ? kind : "";
+    const person = Number(sex) === 1 ? 1 : 0;
+    const id = Number(drawable);
+    if (!part || !Number.isInteger(id) || id < 0 || id > 200) return null;
+    return { kind: part, sex: person, drawable: id };
+  }
+  function hairRecord(row, image) {
+    const key = hairKey(row.kind, row.sex, row.drawable);
+    if (!key) return null;
+    return {
+      ...key,
+      added: row.added === true,
+      enabled: row.enabled === true,
+      image,
+      name: hairTitle(row.name),
+      ai: row.ai === true
+    };
+  }
+  async function listServerHairs(database) {
+    const rows = await database.query("select kind, sex, drawable, added, enabled, image, name, ai from server_hairs", []);
+    return rows.flatMap((row) => {
+      const saved = hairRecord(row, typeof row.image === "string" ? row.image : "");
+      return saved ? [saved] : [];
+    });
+  }
+  async function listServerHairMeta(database) {
+    const rows = await database.query("select kind, sex, drawable, added, enabled, name, ai, (image <> '') as shot from server_hairs", []);
+    return rows.flatMap((row) => {
+      const key = hairKey(row.kind, row.sex, row.drawable);
+      if (!key) return [];
+      return [{
+        ...key,
+        added: row.added === true,
+        enabled: row.enabled === true,
+        shot: row.shot === true,
+        name: hairTitle(row.name),
+        raw: typeof row.name === "string" ? row.name.trim() : "",
+        ai: row.ai === true
+      }];
+    });
+  }
+  async function readServerHair(database, kind, sex, drawable) {
+    const key = hairKey(kind, sex, drawable);
+    if (!key) return null;
+    const rows = await database.query(
+      "select kind, sex, drawable, added, enabled, image, name, ai from server_hairs where kind = $1 and sex = $2 and drawable = $3",
+      [key.kind, key.sex, key.drawable]
+    );
+    const row = rows[0];
+    return row ? hairRecord(row, typeof row.image === "string" ? row.image : "") : null;
+  }
+  async function nextHairImage(database, kind, sex, after) {
+    const part = typeof kind === "string" && kinds.has(kind) ? kind : "";
+    const person = Number(sex) === 1 ? 1 : 0;
+    const cursor = Number(after);
+    if (!part || !Number.isInteger(cursor) || cursor < -1 || cursor > 200) return null;
+    const rows = await database.query(
+      "select drawable, image from server_hairs where kind = $1 and sex = $2 and drawable > $3 and image like 'data:image/%' order by drawable limit 1",
+      [part, person, cursor]
+    );
+    const row = rows[0];
+    const drawable = Number(row?.drawable);
+    const image = typeof row?.image === "string" ? row.image : "";
+    if (!Number.isInteger(drawable) || !image.startsWith("data:image/")) return null;
+    return { kind: part, sex: person, drawable, image };
+  }
+  async function readBaldImages(database) {
+    const rows = await database.query(
+      "select sex, image from server_hairs where kind = 'hair' and drawable = 0 and image like 'data:image/%'",
+      []
+    );
+    const pick2 = (sex) => {
+      const row = rows.find((item) => Number(item.sex) === sex);
+      return typeof row?.image === "string" ? row.image : "";
+    };
+    return { male: pick2(0), female: pick2(1) };
+  }
+  async function listEnabledHairImages(database) {
+    const rows = await database.query(
+      "select kind, sex, drawable, image from server_hairs where image like 'data:image/%' and (enabled or (kind = 'hair' and drawable = 0))",
+      []
+    );
+    return rows.flatMap((row) => {
+      const key = hairKey(row.kind, row.sex, row.drawable);
+      const image = typeof row.image === "string" ? row.image : "";
+      return key && image.startsWith("data:image/") ? [{ kind: key.kind, sex: key.sex, drawable: key.drawable, image }] : [];
+    });
+  }
+  async function storedHair(database, kind, sex, drawable) {
+    return readServerHair(database, kind, sex, drawable);
+  }
+  async function saveHairImage(database, kind, sex, drawable, image) {
+    const key = hairKey(kind, sex, drawable);
+    const clearing = image === "";
+    const picture = typeof image === "string" && image.startsWith("data:image/") && image.length < 18e4 ? image : "";
+    if (!key || !clearing && !picture) return null;
+    await database.query(
+      `insert into server_hairs (kind, sex, drawable, image) values ($1, $2, $3, $4)
+     on conflict (kind, sex, drawable) do update set image = excluded.image`,
+      [key.kind, key.sex, key.drawable, picture]
+    );
+    return storedHair(database, key.kind, key.sex, key.drawable);
+  }
+  async function saveHairFlags(database, kind, sex, drawable, added, enabled) {
+    const key = hairKey(kind, sex, drawable);
+    if (!key) return null;
+    const on2 = added === true;
+    const used = on2 && enabled === true;
+    await database.query(
+      `insert into server_hairs (kind, sex, drawable, added, enabled) values ($1, $2, $3, $4, $5)
+     on conflict (kind, sex, drawable) do update set added = excluded.added, enabled = excluded.enabled`,
+      [key.kind, key.sex, key.drawable, on2, used]
+    );
+    return storedHair(database, key.kind, key.sex, key.drawable);
+  }
+  function hairTitle(value) {
+    if (typeof value !== "string") return "";
+    const text2 = value.replace(/[\u0000-\u001f]/g, "").trim().replace(/\s+/g, " ");
+    if (!text2 || text2.length > 40) return "";
+    return text2.charAt(0).toLocaleUpperCase("ru") + text2.slice(1);
+  }
+  async function saveHairCatalog(database, value) {
+    if (!Array.isArray(value)) return 0;
+    const rows = value.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const row = item;
+      const key = hairKey(row.kind, row.sex, row.drawable);
+      if (!key) return [];
+      return [{ ...key, name: hairTitle(row.name) }];
+    });
+    if (!rows.length) return 0;
+    await database.query(
+      `insert into server_hairs (kind, sex, drawable, name)
+     select * from unnest($1::text[], $2::int[], $3::int[], $4::text[])
+     on conflict (kind, sex, drawable) do update
+     set name = case when server_hairs.name = '' then excluded.name else server_hairs.name end`,
+      [rows.map((row) => row.kind), rows.map((row) => row.sex), rows.map((row) => row.drawable), rows.map((row) => row.name)]
+    );
+    return rows.length;
+  }
+  async function saveHairName(database, kind, sex, drawable, title, ai) {
+    const key = hairKey(kind, sex, drawable);
+    const name = hairTitle(title);
+    if (!key || !name) return null;
+    const byAi = ai === true;
+    await database.query(
+      `insert into server_hairs (kind, sex, drawable, name, ai) values ($1, $2, $3, $4, $5)
+     on conflict (kind, sex, drawable) do update set name = excluded.name, ai = excluded.ai`,
+      [key.kind, key.sex, key.drawable, name, byAi]
+    );
+    return storedHair(database, key.kind, key.sex, key.drawable);
+  }
+  async function writeSetting(database, key, value) {
+    const name = settingKey(key);
+    const text2 = typeof value === "string" ? value.slice(0, settingLimit[name] ?? 80) : "";
+    if (!name || !text2) return "";
+    await database.query(
+      "insert into server_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value",
+      [name, text2]
+    );
+    return text2;
+  }
+  var kinds, settingLimit;
+  var init_registry = __esm({
+    "resources/[qrp]/qrp-database/src/registry.ts"() {
+      "use strict";
+      kinds = /* @__PURE__ */ new Set(["hair", "brow", "beard", "freckles"]);
+      settingLimit = {
+        "qrp-ai-base": 300,
+        "qrp-ai-token": 512,
+        "qrp-ai-model": 120,
+        "qrp-booth-spots": 4e3,
+        "editor-pose": 400
+      };
+    }
+  });
+
   // node_modules/drizzle-orm/pg-core/alias.js
   var init_alias2 = __esm({
     "node_modules/drizzle-orm/pg-core/alias.js"() {
@@ -28521,12 +28823,143 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         surname: text("surname").notNull(),
         level: integer("level").notNull().default(1),
         cash: integer("cash").notNull().default(0),
-        bank: integer("bank").notNull().default(0)
+        bank: integer("bank").notNull().default(0),
+        look: jsonb("look").notNull().default({})
       });
     }
   });
 
   // resources/[qrp]/qrp-database/src/accounts.ts
+  function readCharacterSlots() {
+    return characterSlots;
+  }
+  async function loadCharacterSlots(database) {
+    const saved = Number(await readSetting(database, slotsKey));
+    if (Number.isInteger(saved) && saved >= 1 && saved <= 3) characterSlots = saved;
+    return characterSlots;
+  }
+  async function writeCharacterSlots(database, value) {
+    const slots = Number(value);
+    if (!Number.isInteger(slots) || slots < 1 || slots > 3) return characterSlots;
+    const saved = await writeSetting(database, slotsKey, String(slots));
+    if (saved !== String(slots)) return characterSlots;
+    characterSlots = slots;
+    return characterSlots;
+  }
+  function blankLook(sex) {
+    return {
+      sex,
+      father: 0,
+      mother: 21,
+      shape: 50,
+      skin: 50,
+      age: 18,
+      weight: 75,
+      hair: 0,
+      hairColor: 0,
+      hairColor2: 0,
+      brow: 0,
+      browColor: 0,
+      browOpacity: 100,
+      beard: 0,
+      beardColor: 0,
+      beardOpacity: 100,
+      makeup: 0,
+      makeupColor: 0,
+      makeupOpacity: 0,
+      blush: 0,
+      blushColor: 0,
+      blushOpacity: 0,
+      lipstick: 0,
+      lipstickColor: 0,
+      lipstickOpacity: 0,
+      eyeColor: 0,
+      freckles: 0,
+      frecklesOpacity: 0,
+      blemishes: 0,
+      blemishesOpacity: 0,
+      complexion: 0,
+      complexionOpacity: 0,
+      sun: 0,
+      sunOpacity: 0,
+      chest: 0,
+      chestColor: 0,
+      chestOpacity: 0,
+      aging: 0,
+      agingOpacity: 0,
+      features: Array.from({ length: 20 }, () => 0)
+    };
+  }
+  function agingFromAge(age) {
+    if (age < 28) return { aging: 0, opacity: 0 };
+    if (age < 36) return { aging: 1, opacity: 100 };
+    if (age < 44) return { aging: 3, opacity: 100 };
+    if (age < 52) return { aging: 6, opacity: 100 };
+    if (age < 60) return { aging: 7, opacity: 100 };
+    if (age < 68) return { aging: 9, opacity: 100 };
+    return { aging: 12, opacity: 100 };
+  }
+  function readLook(value) {
+    const parsed = lookRow.safeParse(value);
+    const look = parsed.success ? parsed.data : blankLook(value && typeof value === "object" && value.sex === 1 ? 1 : 0);
+    const hair = Number.isInteger(look.hair) ? Math.min(200, Math.max(0, look.hair)) : 0;
+    const freckles = Math.min(17, Math.max(0, look.freckles));
+    const preset = agingFromAge(look.age);
+    const female = look.sex === 1;
+    const kept = look.makeup == null && look.makeupOpacity == null && female;
+    return {
+      ...look,
+      hair,
+      skin: look.skin ?? look.shape,
+      freckles,
+      blemishes: look.blemishes ?? 0,
+      blemishesOpacity: look.blemishesOpacity ?? 0,
+      complexion: look.complexion ?? 0,
+      complexionOpacity: look.complexionOpacity ?? 0,
+      sun: look.sun ?? 0,
+      sunOpacity: look.sunOpacity ?? 0,
+      chest: look.chest ?? 0,
+      chestColor: look.chestColor ?? 0,
+      chestOpacity: look.chestOpacity ?? 0,
+      aging: look.aging ?? preset.aging,
+      agingOpacity: look.agingOpacity ?? preset.opacity,
+      makeup: kept ? look.beard : look.makeup ?? 0,
+      makeupColor: kept ? look.beardColor : look.makeupColor ?? 0,
+      makeupOpacity: kept ? look.beardOpacity : look.makeupOpacity ?? 0,
+      blush: look.blush ?? 0,
+      blushColor: look.blushColor ?? 0,
+      blushOpacity: look.blushOpacity ?? 0,
+      lipstick: look.lipstick ?? 0,
+      lipstickColor: look.lipstickColor ?? 0,
+      lipstickOpacity: look.lipstickOpacity ?? 0
+    };
+  }
+  async function curated(database, kind, sex, drawable) {
+    const rows = await database.query("select drawable from server_hairs where enabled = true and kind = $1 and sex = $2", [kind, sex]);
+    if (!rows.length || drawable === 0) return drawable;
+    return rows.some((row) => Number(row.drawable) === drawable) ? drawable : 0;
+  }
+  async function keepEnabledHair(database, look) {
+    const hair = await curated(database, "hair", look.sex, look.hair);
+    const brow = await curated(database, "brow", look.sex, look.brow);
+    const beard = look.sex === 0 ? await curated(database, "beard", 0, look.beard) : look.beard;
+    const freckles = await curated(database, "freckles", look.sex, look.freckles);
+    return { ...look, hair, brow, beard, freckles };
+  }
+  function splitName(full) {
+    const clean = full.trim().replace(/\s+/g, " ");
+    const gap = clean.indexOf(" ");
+    if (gap <= 0) return { name: clean.slice(0, 40), surname: "" };
+    return { name: clean.slice(0, gap).slice(0, 40), surname: clean.slice(gap + 1).slice(0, 40) };
+  }
+  function chosenName(value) {
+    if (!value || typeof value !== "object") return null;
+    const row = value;
+    if (typeof row.name !== "string") return null;
+    const name = row.name.replace(/[\u0000-\u001f]/g, "").trim().replace(/\s+/g, " ").slice(0, 40);
+    const surname = typeof row.surname === "string" ? row.surname.replace(/[\u0000-\u001f]/g, "").trim().replace(/\s+/g, " ").slice(0, 40) : "";
+    return name ? { name, surname } : null;
+  }
   async function ensureAccountTables(database) {
     await database.query(
       `create table if not exists accounts (
@@ -28550,6 +28983,60 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       []
     );
     await database.query("create index if not exists characters_license_idx on characters (license)", []);
+    await database.query("alter table accounts add column if not exists ui_bias double precision not null default 1", []);
+    await database.query("alter table accounts add column if not exists ui_width integer", []);
+    await database.query("alter table accounts add column if not exists ui_height integer", []);
+    await database.query("alter table characters add column if not exists look jsonb not null default '{}'::jsonb", []);
+    await database.query("create table if not exists server_items (item_id integer primary key)", []);
+    await database.query("create table if not exists server_vehicles (model text primary key)", []);
+    await database.query(
+      `create table if not exists issued_vehicles (
+      id integer generated always as identity primary key,
+      model text not null,
+      body integer not null,
+      extra integer not null,
+      net_id integer not null default 0
+    )`,
+      []
+    );
+    await database.query("create table if not exists item_catalog (item_id integer primary key, name text not null, type text not null default '')", []);
+    await database.query("create table if not exists server_settings (key text primary key, value text not null)", []);
+    await database.query(
+      `create table if not exists server_hairs (
+      kind text not null default 'hair',
+      sex smallint not null,
+      drawable integer not null,
+      added boolean not null default false,
+      enabled boolean not null default false,
+      image text not null default '',
+      primary key (kind, sex, drawable)
+    )`,
+      []
+    );
+    await database.query("alter table server_hairs add column if not exists kind text not null default 'hair'", []);
+    await database.query("alter table server_hairs add column if not exists name text not null default ''", []);
+    await database.query("alter table server_hairs add column if not exists ai boolean not null default false", []);
+    await database.query(
+      `do $$
+     begin
+       if exists (
+         select 1 from pg_constraint
+         where conname = 'server_hairs_pkey'
+           and pg_get_constraintdef(oid) not like '%kind%'
+       ) then
+         alter table server_hairs drop constraint server_hairs_pkey;
+         alter table server_hairs add primary key (kind, sex, drawable);
+       end if;
+     end $$`,
+      []
+    );
+    await database.query(
+      `update characters
+     set surname = left(btrim(substr(name, strpos(name, ' ') + 1)), 40),
+         name = left(btrim(substr(name, 1, strpos(name, ' ') - 1)), 40)
+     where surname = '' and strpos(name, ' ') > 1`,
+      []
+    );
   }
   async function findAccount(database, license) {
     const key = licenseKey.safeParse(license);
@@ -28572,34 +29059,242 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const key = licenseKey.safeParse(license);
     if (!key.success) return [];
     const rows = await database.orm.select({
+      id: characters.id,
       name: characters.name,
       surname: characters.surname,
       level: characters.level,
       cash: characters.cash,
-      bank: characters.bank
+      bank: characters.bank,
+      look: characters.look
     }).from(characters).where(eq(characters.license, key.data));
     return rows.flatMap((row) => {
-      const parsed = characterRow.safeParse(row);
+      const parsed = characterRow.safeParse({
+        id: Number(row.id),
+        name: row.name,
+        surname: row.surname,
+        level: Number(row.level),
+        cash: Number(row.cash),
+        bank: Number(row.bank),
+        look: readLook(row.look)
+      });
       return parsed.success ? [parsed.data] : [];
     });
   }
-  var licenseKey, accountName, fivemKey, characterRow;
+  async function countRows(database) {
+    const rows = await database.query(
+      "select (select count(*)::int from accounts) as accounts, (select count(*)::int from characters) as characters",
+      []
+    );
+    const row = rows[0] ?? {};
+    return {
+      accounts: Number(row.accounts) || 0,
+      characters: Number(row.characters) || 0
+    };
+  }
+  async function updateCharacterLook(database, license, id, look) {
+    const key = licenseKey.safeParse(license);
+    const characterId = Number(id);
+    if (!key.success || !Number.isInteger(characterId) || characterId <= 0) return null;
+    const appearance = await keepEnabledHair(database, readLook(look));
+    const named = chosenName(look);
+    const rows = await database.query(
+      named ? `update characters set look = $3::jsonb, name = $4, surname = $5
+         where id = $1 and license = $2
+         returning id, name, surname, level, cash, bank, look` : `update characters set look = $3::jsonb
+         where id = $1 and license = $2
+         returning id, name, surname, level, cash, bank, look`,
+      named ? [characterId, key.data, JSON.stringify(appearance), named.name, named.surname] : [characterId, key.data, JSON.stringify(appearance)]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const parsed = characterRow.safeParse({
+      id: Number(row.id),
+      name: row.name,
+      surname: row.surname,
+      level: Number(row.level),
+      cash: Number(row.cash),
+      bank: Number(row.bank),
+      look: readLook(row.look)
+    });
+    return parsed.success ? parsed.data : null;
+  }
+  async function createCharacter(database, license, look) {
+    const key = licenseKey.safeParse(license);
+    if (!key.success) return null;
+    const account = await findAccount(database, key.data);
+    if (!account.found) return null;
+    const existing = await listCharacters(database, key.data);
+    if (existing.length >= characterSlots) return null;
+    const parts = chosenName(look) ?? splitName(account.name);
+    const appearance = await keepEnabledHair(database, readLook(look));
+    const rows = await database.query(
+      `insert into characters (license, name, surname, level, cash, bank, look)
+     values ($1, $2, $3, 1, 0, 0, $4::jsonb)
+     returning id, name, surname, level, cash, bank, look`,
+      [key.data, parts.name, parts.surname, JSON.stringify(appearance)]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const parsed = characterRow.safeParse({
+      id: Number(row.id),
+      name: row.name,
+      surname: row.surname,
+      level: Number(row.level),
+      cash: Number(row.cash),
+      bank: Number(row.bank),
+      look: readLook(row.look)
+    });
+    return parsed.success ? parsed.data : null;
+  }
+  var licenseKey, accountName, fivemKey, slotsKey, characterSlots, span, lookRow, characterRow;
   var init_accounts = __esm({
     "resources/[qrp]/qrp-database/src/accounts.ts"() {
       "use strict";
       init_drizzle_orm();
       init_zod();
+      init_registry();
       init_tables();
       licenseKey = external_exports.string().regex(/^[A-Za-z0-9]{16,80}$/);
       accountName = external_exports.string().trim().min(1).max(64);
       fivemKey = external_exports.string().regex(/^\d{0,20}$/);
+      slotsKey = "character-slots";
+      characterSlots = 3;
+      span = (min, max) => external_exports.number().int().min(min).max(max);
+      lookRow = external_exports.object({
+        sex: span(0, 1),
+        father: span(0, 45),
+        mother: span(0, 45),
+        shape: span(0, 100),
+        skin: span(0, 100).optional(),
+        age: span(18, 80).default(18),
+        weight: span(45, 150).default(75),
+        hair: span(0, 200),
+        hairColor: span(0, 63),
+        hairColor2: span(0, 63),
+        brow: span(0, 33),
+        browColor: span(0, 63),
+        browOpacity: span(0, 100),
+        beard: span(0, 73),
+        beardColor: span(0, 63),
+        beardOpacity: span(0, 100),
+        makeup: span(0, 73).optional(),
+        makeupColor: span(0, 63).optional(),
+        makeupOpacity: span(0, 100).optional(),
+        blush: span(0, 6).optional(),
+        blushColor: span(0, 63).optional(),
+        blushOpacity: span(0, 100).optional(),
+        lipstick: span(0, 9).optional(),
+        lipstickColor: span(0, 63).optional(),
+        lipstickOpacity: span(0, 100).optional(),
+        eyeColor: span(0, 31),
+        freckles: span(0, 23),
+        frecklesOpacity: span(0, 100),
+        blemishes: span(0, 23).optional(),
+        blemishesOpacity: span(0, 100).optional(),
+        complexion: span(0, 11).optional(),
+        complexionOpacity: span(0, 100).optional(),
+        sun: span(0, 10).optional(),
+        sunOpacity: span(0, 100).optional(),
+        chest: span(0, 16).optional(),
+        chestColor: span(0, 63).optional(),
+        chestOpacity: span(0, 100).optional(),
+        aging: span(0, 14).optional(),
+        agingOpacity: span(0, 100).optional(),
+        features: external_exports.array(span(-100, 100)).length(20)
+      });
       characterRow = external_exports.object({
+        id: external_exports.number().int().positive(),
         name: external_exports.string().max(40),
         surname: external_exports.string().max(40),
         level: external_exports.number().int().min(0).max(999),
         cash: external_exports.number().int().min(0).max(2e9),
-        bank: external_exports.number().int().min(0).max(2e9)
+        bank: external_exports.number().int().min(0).max(2e9),
+        look: lookRow
       });
+    }
+  });
+
+  // resources/[qrp]/qrp-core/src/ui-scale.ts
+  function clampBias(value) {
+    if (value === null || value === void 0 || value === "") return 1;
+    const number4 = typeof value === "number" ? value : Number(value);
+    if (!Number.isFinite(number4)) return 1;
+    const clamped = Math.min(uiBiasSpan.max, Math.max(uiBiasSpan.min, number4));
+    return Math.round(clamped * 100) / 100;
+  }
+  function readScreen(width, height) {
+    const w = Math.round(Number(width));
+    const h = Math.round(Number(height));
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 640 || h < 480 || w > 7680 || h > 4320) {
+      return { width: 0, height: 0 };
+    }
+    return { width: w, height: h };
+  }
+  var uiBiasSpan;
+  var init_ui_scale = __esm({
+    "resources/[qrp]/qrp-core/src/ui-scale.ts"() {
+      "use strict";
+      uiBiasSpan = { min: 0.75, max: 1.5 };
+    }
+  });
+
+  // resources/[qrp]/qrp-database/src/ui-prefs.ts
+  function empty() {
+    return { bias: 1, width: 0, height: 0, found: false };
+  }
+  function preference(row, fallback) {
+    if (!row) return { ...empty(), width: fallback.width, height: fallback.height };
+    const width = Math.round(Number(row.ui_width));
+    const height = Math.round(Number(row.ui_height));
+    return {
+      bias: clampBias(row.ui_bias),
+      width: Number.isInteger(width) && width > 0 ? width : fallback.width,
+      height: Number.isInteger(height) && height > 0 ? height : fallback.height,
+      found: true
+    };
+  }
+  async function readUi(database, license) {
+    if (typeof license !== "string" || !licenseKey2.test(license)) return empty();
+    const rows = await database.query("select ui_bias, ui_width, ui_height from accounts where license = $1", [license]);
+    return preference(rows[0], { width: 0, height: 0 });
+  }
+  async function syncUi(database, license, width, height) {
+    const size = readScreen(width, height);
+    if (typeof license !== "string" || !licenseKey2.test(license)) return { ...empty(), ...size };
+    const rows = await database.query(
+      `update accounts
+     set ui_width = case when $2 > 0 then $2 else ui_width end,
+         ui_height = case when $3 > 0 then $3 else ui_height end
+     where license = $1
+     returning ui_bias, ui_width, ui_height`,
+      [license, size.width, size.height]
+    );
+    return preference(rows[0], size);
+  }
+  async function writeUiBias(database, license, bias, width, height) {
+    const size = readScreen(width, height);
+    const next = clampBias(bias);
+    if (typeof license !== "string" || !licenseKey2.test(license)) {
+      return { bias: next, width: size.width, height: size.height, found: false };
+    }
+    const rows = await database.query(
+      `update accounts
+     set ui_bias = $2,
+         ui_width = case when $3 > 0 then $3 else ui_width end,
+         ui_height = case when $4 > 0 then $4 else ui_height end
+     where license = $1
+     returning ui_bias, ui_width, ui_height`,
+      [license, next, size.width, size.height]
+    );
+    if (!rows[0]) return { bias: next, width: size.width, height: size.height, found: false };
+    return preference(rows[0], size);
+  }
+  var licenseKey2;
+  var init_ui_prefs = __esm({
+    "resources/[qrp]/qrp-database/src/ui-prefs.ts"() {
+      "use strict";
+      init_ui_scale();
+      licenseKey2 = /^[A-Za-z0-9]{16,80}$/;
     }
   });
 
@@ -34085,8 +34780,8 @@ See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode de
             this.logger.logQuery(this.rawQueryConfig.text, params);
             const { fields, rawQueryConfig: rawQuery, client, queryConfig: query, joinsNotNullableMap, customResultMapper } = this;
             if (!fields && !customResultMapper) {
-              return tracer.startActiveSpan("drizzle.driver.execute", async (span) => {
-                span?.setAttributes({
+              return tracer.startActiveSpan("drizzle.driver.execute", async (span2) => {
+                span2?.setAttributes({
                   "drizzle.query.name": rawQuery.name,
                   "drizzle.query.text": rawQuery.text,
                   "drizzle.query.params": JSON.stringify(params)
@@ -34096,8 +34791,8 @@ See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode de
                 });
               });
             }
-            const result = await tracer.startActiveSpan("drizzle.driver.execute", (span) => {
-              span?.setAttributes({
+            const result = await tracer.startActiveSpan("drizzle.driver.execute", (span2) => {
+              span2?.setAttributes({
                 "drizzle.query.name": query.name,
                 "drizzle.query.text": query.text,
                 "drizzle.query.params": JSON.stringify(params)
@@ -34115,8 +34810,8 @@ See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode de
           return tracer.startActiveSpan("drizzle.execute", () => {
             const params = fillPlaceholders(this.params, placeholderValues);
             this.logger.logQuery(this.rawQueryConfig.text, params);
-            return tracer.startActiveSpan("drizzle.driver.execute", (span) => {
-              span?.setAttributes({
+            return tracer.startActiveSpan("drizzle.driver.execute", (span2) => {
+              span2?.setAttributes({
                 "drizzle.query.name": this.rawQueryConfig.name,
                 "drizzle.query.text": this.rawQueryConfig.text,
                 "drizzle.query.params": JSON.stringify(params)
@@ -34344,6 +35039,8 @@ See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode de
   var require_server = __commonJS({
     "resources/[qrp]/qrp-database/src/server.ts"() {
       init_accounts();
+      init_ui_prefs();
+      init_registry();
       init_config();
       init_db2();
       init_module();
@@ -34354,12 +35051,16 @@ See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode de
         if (!database || !connected) throw new Error("qrp-database is not connected");
         return database;
       }
+      function readyDatabase() {
+        return database && connected ? database : null;
+      }
       async function start() {
         const inServer = typeof GetConvar === "function";
         try {
           const config2 = readDatabaseConfig();
           database = await openDatabase(config2.connectionString);
           await ensureAccountTables(database);
+          await loadCharacterSlots(database);
           connected = await database.ping();
           console.log("[qrp-database] connected");
         } catch (error62) {
@@ -34404,6 +35105,7 @@ See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode de
           connected = await database.ping();
           return connected;
         });
+        fx.exports("isReady", () => connected);
         fx.exports("findAccount", (license) => findAccount(requireDatabase(), license));
         fx.exports("saveAccount", (input2) => {
           if (!input2 || typeof input2 !== "object") throw new Error("qrp-database: invalid account");
@@ -34415,6 +35117,43 @@ See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode de
           });
         });
         fx.exports("listCharacters", (license) => listCharacters(requireDatabase(), license));
+        fx.exports("createCharacter", (license, look) => createCharacter(requireDatabase(), license, look));
+        fx.exports("updateCharacter", (license, id, look) => updateCharacterLook(requireDatabase(), license, id, look));
+        fx.exports("counts", () => countRows(requireDatabase()));
+        fx.exports("characterSlots", () => readCharacterSlots());
+        fx.exports("setCharacterSlots", (value) => writeCharacterSlots(requireDatabase(), value));
+        fx.exports("listServerItems", () => listServerItems(requireDatabase()));
+        fx.exports("addServerItem", (id) => addServerItem(requireDatabase(), id));
+        fx.exports("removeServerItem", (id) => removeServerItem(requireDatabase(), id));
+        fx.exports("listServerVehicles", () => listServerVehicles(requireDatabase()));
+        fx.exports("addServerVehicle", (model) => addServerVehicle(requireDatabase(), model));
+        fx.exports("removeServerVehicle", (model) => removeServerVehicle(requireDatabase(), model));
+        fx.exports("listIssuedVehicles", () => listIssuedVehicles(requireDatabase()));
+        fx.exports("readIssuedVehicle", (id) => readIssuedVehicle(requireDatabase(), id));
+        fx.exports("issueVehicle", (model, body, extra, netId) => issueVehicle(requireDatabase(), model, body, extra, netId));
+        fx.exports("revokeIssuedVehicle", (id) => revokeIssuedVehicle(requireDatabase(), id));
+        fx.exports("readSetting", (key) => readSetting(requireDatabase(), key));
+        fx.exports("writeSetting", (key, value) => writeSetting(requireDatabase(), key, value));
+        fx.exports("listServerHairs", () => listServerHairs(requireDatabase()));
+        fx.exports("listServerHairMeta", () => listServerHairMeta(requireDatabase()));
+        fx.exports("readServerHair", (kind, sex, drawable) => readServerHair(requireDatabase(), kind, sex, drawable));
+        fx.exports("nextHairImage", (kind, sex, after) => nextHairImage(requireDatabase(), kind, sex, after));
+        fx.exports("readBaldImages", () => readBaldImages(requireDatabase()));
+        fx.exports("listEnabledHairImages", () => listEnabledHairImages(requireDatabase()));
+        fx.exports("saveHairImage", (kind, sex, drawable, image) => saveHairImage(requireDatabase(), kind, sex, drawable, image));
+        fx.exports("saveHairFlags", (kind, sex, drawable, added, enabled) => saveHairFlags(requireDatabase(), kind, sex, drawable, added, enabled));
+        fx.exports("saveHairName", (kind, sex, drawable, title, ai) => saveHairName(requireDatabase(), kind, sex, drawable, title, ai));
+        fx.exports("saveItemCatalog", (rows) => {
+          const ready = readyDatabase();
+          return ready ? saveItemCatalog(ready, rows) : null;
+        });
+        fx.exports("readUi", (license) => readUi(requireDatabase(), license));
+        fx.exports("syncUi", (license, width, height) => syncUi(requireDatabase(), license, width, height));
+        fx.exports("writeUiBias", (license, bias, width, height) => writeUiBias(requireDatabase(), license, bias, width, height));
+        fx.exports("saveHairCatalog", (rows) => {
+          const ready = readyDatabase();
+          return ready ? saveHairCatalog(ready, rows) : null;
+        });
       }
       void start();
     }

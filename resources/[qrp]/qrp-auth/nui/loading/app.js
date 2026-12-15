@@ -250,13 +250,20 @@
   function bindLogin(screen, ready, login, locale, setLocale) {
     let open = false;
     let busy = false;
+    let swallowKeyup = false;
     let signIn = () => {
     };
     const enter = (event) => event.code === "Enter" || event.key === "Enter" || event.keyCode === 13;
     const openFrom = (event) => {
       if (!enter(event) || !ready()) return;
       if (open) {
-        if (event.type !== "keydown" || event.repeat) return;
+        if (swallowKeyup && event.type === "keyup") {
+          swallowKeyup = false;
+          window.focus();
+          return;
+        }
+        if (event.repeat) return;
+        swallowKeyup = false;
         event.preventDefault();
         signIn();
         return;
@@ -265,6 +272,7 @@
       if (!session) return;
       event.preventDefault();
       open = true;
+      swallowKeyup = event.type === "keydown";
       const view = buildLogin(session, locale());
       screen.classList.add("is-login");
       screen.append(view.root);
@@ -275,7 +283,12 @@
           busy = false;
         });
       };
-      view.go.addEventListener("click", signIn);
+      const press = (event2) => {
+        event2.preventDefault();
+        signIn();
+      };
+      view.go.addEventListener("pointerdown", press);
+      view.go.addEventListener("click", press);
       view.form.addEventListener("submit", (event2) => {
         event2.preventDefault();
         signIn();
@@ -384,7 +397,7 @@
           enterKey: "Enter",
           enterAfter: "\u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C",
           hints: [
-            ["F1", "\u0412\u0441\u0451 \u043F\u043E\u0434 \u0440\u0443\u043A\u043E\u0439", "\u041C\u0435\u043D\u044E \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430, \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C \u2014 \u0432 \u043E\u0434\u043D\u043E\u043C \u043C\u0435\u0441\u0442\u0435."],
+            ["F1", "\u0412\u0441\u0451 \u043F\u043E\u0434 \u0440\u0443\u043A\u043E\u0439", "\u041C\u0435\u043D\u044E \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430: \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430, \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438 \u0430\u0434\u043C\u0438\u043D."],
             ["TAB", "\u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0434\u043E\u0441\u0442\u0443\u043F", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 TAB \u0432 \u0438\u0433\u0440\u0435, \u0447\u0442\u043E\u0431\u044B \u0441\u0440\u0430\u0437\u0443 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C."],
             ["T", "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 T \u0432 \u0438\u0433\u0440\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0447\u0430\u0442."]
           ],
@@ -415,7 +428,7 @@
           enterKey: "Enter",
           enterAfter: "to continue",
           hints: [
-            ["F1", "Everything at hand", "Character menu, settings, and inventory are in one place."],
+            ["F1", "Everything at hand", "Character menu: statistics, settings, and admin."],
             ["TAB", "Quick access", "Press TAB in game to open the inventory right away."],
             ["T", "Start a conversation", "Press T in game to open the chat."]
           ],

@@ -10,7 +10,9 @@ dependency 'qrp-database'
 
 files {
   'nui/theme.css',
+  'nui/scale.js',
   'nui/assets/qrp-logo.svg',
 }
 
+client_script 'dist/client.js'
 server_script 'dist/server.js'

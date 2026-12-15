@@ -25,7 +25,7 @@
   to { transform: translate(-50%, -50%); }
 }
 .qrp-enter__form {
-  width: min(380px, calc(100vw - 56px));
+  width: min(380px, calc(var(--qrp-w, 100vw) - 56px));
   display: grid;
   gap: 18px;
   margin: 0;
@@ -56,8 +56,10 @@
   height: 44px;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 12px;
   background: #121214;
+  pointer-events: none;
 }
 .qrp-enter__mark--link { width: 36px; height: 36px; border-radius: 10px; }
 .qrp-enter__mark svg { width: 26px; height: 26px; }
@@ -97,6 +99,8 @@
 .qrp-enter__actions { display: grid; grid-template-columns: minmax(0, 1fr) 38px; gap: 8px; align-items: center; }
 .qrp-enter__actions--aside { align-self: center; grid-template-columns: minmax(0, 1fr) 36px; }
 .qrp-enter__go, .qrp-enter__out {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -104,6 +108,7 @@
   height: 38px;
   border-radius: 10px;
   cursor: pointer;
+  pointer-events: auto;
 }
 .qrp-enter__go {
   border: 0;

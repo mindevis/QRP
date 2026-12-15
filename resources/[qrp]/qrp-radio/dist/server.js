@@ -36,18 +36,25 @@
       init_module();
       var fx = globalThis;
       var enabled = qrpRadio.enabled;
+      var volume = qrpRadio.volume;
       fx.exports("canDisable", () => qrpRadio.disableable);
       fx.exports("isEnabled", () => enabled);
       fx.exports("setEnabled", (value) => {
         enabled = Boolean(value);
         return enabled;
       });
+      fx.exports("setVolume", (value) => {
+        const number = Number(value);
+        if (!Number.isFinite(number)) return volume;
+        volume = Math.min(1, Math.max(0, Math.round(number * 20) / 20));
+        return volume;
+      });
       fx.exports("getState", () => ({
         id: qrpRadio.id,
         disableable: qrpRadio.disableable,
         enabled,
         station: qrpRadio.station,
-        volume: qrpRadio.volume,
+        volume,
         tracks: qrpRadio.tracks.map((track) => ({ ...track }))
       }));
     }

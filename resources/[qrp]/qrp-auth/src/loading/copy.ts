@@ -55,7 +55,7 @@ export const locales: Record<LocaleId, Locale> = {
     enterKey: "Enter",
     enterAfter: "чтобы продолжить",
     hints: [
-      ["F1", "Всё под рукой", "Меню персонажа, настройки и инвентарь — в одном месте."],
+      ["F1", "Всё под рукой", "Меню персонажа: статистика, настройки и админ."],
       ["TAB", "Быстрый доступ", "Нажмите TAB в игре, чтобы сразу открыть инвентарь."],
       ["T", "Начните разговор", "Нажмите T в игре, чтобы открыть чат."],
     ],
@@ -86,7 +86,7 @@ export const locales: Record<LocaleId, Locale> = {
     enterKey: "Enter",
     enterAfter: "to continue",
     hints: [
-      ["F1", "Everything at hand", "Character menu, settings, and inventory are in one place."],
+      ["F1", "Everything at hand", "Character menu: statistics, settings, and admin."],
       ["TAB", "Quick access", "Press TAB in game to open the inventory right away."],
       ["T", "Start a conversation", "Press T in game to open the chat."],
     ],

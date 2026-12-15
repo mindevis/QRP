@@ -86,6 +86,8 @@ h1 { font-size: 40px; line-height: 1; }
   background: var(--qrp-accent);
 }
 
+.deck a { color: var(--qrp-accent); }
+
 .deck, .en {
   margin: 10px 0 0;
   color: var(--qrp-text-muted);
@@ -142,6 +144,40 @@ h2 a::after { content: ""; position: absolute; inset: 0; }
 .prose h1 { font-size: 34px; }
 
 .prose h1 + .rule { margin-bottom: 8px; }
+
+.prose h3 {
+  margin: 22px 0 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.prose ol, .prose ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--qrp-text-muted);
+}
+
+.prose li { margin-top: 6px; line-height: 1.5; }
+
+.prose a { color: var(--qrp-accent); }
+
+.prose code {
+  color: var(--qrp-text);
+  font-size: 13px;
+}
+
+.prose pre {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid rgba(244, 244, 245, 0.1);
+  border-radius: 12px;
+  background: rgba(18, 18, 20, 0.72);
+  color: var(--qrp-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
 
 @media (max-width: 640px) {
   .mast { grid-template-columns: 52px 1fr; gap: 14px; }

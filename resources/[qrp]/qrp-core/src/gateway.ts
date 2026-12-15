@@ -9,11 +9,13 @@ const fx = globalThis as typeof globalThis & {
 };
 
 export type LoginCharacter = {
+  id: number;
   name: string;
   surname: string;
   level: number;
   cash: number;
   bank: number;
+  look: Record<string, unknown> | null;
 };
 
 export type LoginView = {
@@ -25,17 +27,30 @@ export type LoginView = {
   ok: boolean;
 };
 
+const active = new Map<number, LoginCharacter>();
+
+function whole(value: unknown) {
+  const number = typeof value === "number" ? value : Number(value);
+  return Number.isInteger(number) ? number : null;
+}
+
 const characterRow = (value: unknown): LoginCharacter | null => {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
+  const id = whole(row.id);
+  const level = whole(row.level);
+  const cash = whole(row.cash);
+  const bank = whole(row.bank);
+  if (id === null || id <= 0 || level === null || cash === null || bank === null) return null;
   if (typeof row.name !== "string" || typeof row.surname !== "string") return null;
-  if (typeof row.level !== "number" || typeof row.cash !== "number" || typeof row.bank !== "number") return null;
   return {
+    id,
     name: row.name.slice(0, 40),
     surname: row.surname.slice(0, 40),
-    level: row.level,
-    cash: row.cash,
-    bank: row.bank,
+    level,
+    cash,
+    bank,
+    look: row.look && typeof row.look === "object" ? row.look as Record<string, unknown> : null,
   };
 };
 
@@ -84,6 +99,54 @@ export function loadingPayload() {
     radio: resourceState("qrp-radio"),
     news: resourceState("qrp-news"),
   };
+}
+
+export function forgetPlayer(player: number) {
+  active.delete(player);
+}
+
+export async function createPlayerCharacter(player: number, look: unknown): Promise<LoginCharacter | null> {
+  const identity = readIdentity(player);
+  if (!identity) return null;
+  return characterRow(await callDatabase("createCharacter", identity.license, look));
+}
+
+export async function choosePlayerCharacter(player: number, id: unknown): Promise<LoginCharacter | null> {
+  const identity = readIdentity(player);
+  const key = whole(id);
+  if (!identity || key === null || key <= 0) return null;
+  const found = (await charactersOf(identity.license)).find((row) => row.id === key);
+  if (!found) return null;
+  active.set(player, found);
+  return found;
+}
+
+export function activeCharacter(player: number): LoginCharacter | null {
+  return active.get(player) ?? null;
+}
+
+export function playingCount() {
+  return active.size;
+}
+
+export async function updatePlayerCharacter(player: number, id: unknown, look: unknown): Promise<LoginCharacter | null> {
+  const identity = readIdentity(player);
+  const key = whole(id);
+  if (!identity || key === null || key <= 0) return null;
+  const row = characterRow(await callDatabase("updateCharacter", identity.license, key, look));
+  if (!row) return null;
+  if (active.get(player)?.id === row.id) active.set(player, row);
+  return row;
+}
+
+export async function revisePlayerCharacter(player: number) {
+  const identity = readIdentity(player);
+  if (!identity) return null;
+  const rows = await charactersOf(identity.license);
+  const current = active.get(player);
+  const found = current ? rows.find((row) => row.id === current.id) ?? current : rows[0];
+  if (!found) return null;
+  return { characterId: found.id, given: found.name, family: found.surname, name: identity.name, id: identity.fivemId, look: found.look };
 }
 
 export async function loginPayload(player: number, save: boolean): Promise<LoginView> {

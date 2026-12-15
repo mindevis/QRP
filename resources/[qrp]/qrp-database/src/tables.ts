@@ -1,4 +1,4 @@
-import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const accounts = pgTable("accounts", {
   license: text("license").primaryKey(),
@@ -15,4 +15,5 @@ export const characters = pgTable("characters", {
   level: integer("level").notNull().default(1),
   cash: integer("cash").notNull().default(0),
   bank: integer("bank").notNull().default(0),
+  look: jsonb("look").notNull().default({}),
 });

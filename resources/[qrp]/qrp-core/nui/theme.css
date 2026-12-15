@@ -36,7 +36,7 @@
 }
 
 .qrp {
-  min-height: 100vh;
+  min-height: var(--qrp-h, 100vh);
   box-sizing: border-box;
   padding: 40px 32px 56px;
   background:

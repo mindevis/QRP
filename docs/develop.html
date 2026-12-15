@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Окружение · Журнал qRP</title>
+    <link rel="icon" href="assets/qrp-logo.svg" />
+    <link rel="stylesheet" href="assets/journal.css" />
+  </head>
+  <body>
+    <div class="journal">
+      <a class="back" href="index.html">Журнал</a>
+      <header class="mast">
+        <img class="logo" src="assets/qrp-logo.svg" alt="qRP" />
+        <div>
+          <p class="kicker"><i></i> разработка</p>
+          <h1>Окружение</h1>
+          <hr class="rule" />
+        </div>
+      </header>
+      <article class="prose">
+        <p>Та же инструкция лежит в репозитории: <a href="https://github.com/mindevis/QRP/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+        <p class="en">Game logic is TypeScript. Build it before the server reads it. Do not add Lua for game logic.</p>
+        <h3>Что поставить</h3>
+        <ol>
+          <li>Git.</li>
+          <li>Node.js 22.</li>
+          <li>PostgreSQL. Локальная база из server.cfg: пользователь qrp, пароль qrp, база qrp, адрес 127.0.0.1:5432.</li>
+          <li>FXServer со сборкой игры b3889. В server.cfg это sv_enforceGameBuild 3889.</li>
+          <li>Клиент FiveM той же сборки.</li>
+        </ol>
+        <p>Токен модели в репозиторий не кладётся. Адрес, токен и имя модели вписывают в админке, раздел «ИИ».</p>
+        <h3>Поднять сервер</h3>
+        <p>Короткий путь — рецепт txAdmin из recipe.yaml. Он забирает репозиторий, ресурсы CitizenFX, pma-voice и bob74_ipl.</p>
+        <p>Ручной путь:</p>
+        <pre><code>git clone https://github.com/mindevis/QRP.git
+cd QRP
+npm install
+npm run build</code></pre>
+        <p>Папка resources/[qrp] должна лежать в ресурсах сервера. Рядом — [cfx-default], pma-voice и bob74_ipl. В server.cfg уже есть ensure [qrp] и строка базы. При старте qrp-database сам создаёт таблицы. В консоли должно появиться [qrp-database] connected.</p>
+        <h3>Права</h3>
+        <p>Меню персонажа — F1. Админка — F9. Право называется qrp.admin, оно выдано группе group.admin. В txAdmin мастер попадает в группу сам. На своём сервере добавьте в permissions.cfg:</p>
+        <pre><code>add_principal identifier.fivem:ВАШ_ID group.admin</code></pre>
+        <h3>Куда писать</h3>
+        <p>Вопрос без описания уязвимости — <a href="https://github.com/mindevis/QRP/issues">Issues</a>. Уязвимость — только через <a href="https://github.com/mindevis/QRP/security/advisories/new">закрытый security advisory</a>.</p>
+      </article>
+    </div>
+  </body>
+</html>

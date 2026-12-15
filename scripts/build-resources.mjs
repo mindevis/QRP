@@ -8,11 +8,29 @@ const qrp = path.join(root, "resources", "[qrp]");
 
 const bundles = [
   ["qrp-core/src/server.ts", "qrp-core/dist/server.js"],
+  ["qrp-core/src/client.ts", "qrp-core/dist/client.js"],
   ["qrp-auth/src/server.ts", "qrp-auth/dist/server.js"],
   ["qrp-auth/src/client.ts", "qrp-auth/dist/client.js"],
   ["qrp-radio/src/server.ts", "qrp-radio/dist/server.js"],
   ["qrp-news/src/server.ts", "qrp-news/dist/server.js"],
   ["qrp-auth/src/loading/screen.ts", "qrp-auth/nui/loading/app.js"],
+  ["qrp-characters/src/server.ts", "qrp-characters/dist/server.js"],
+  ["qrp-characters/src/client.ts", "qrp-characters/dist/client.js"],
+  ["qrp-characters/nui/src/app.ts", "qrp-characters/nui/app.js"],
+  ["qrp-admin/src/server.ts", "qrp-admin/dist/server.js"],
+  ["qrp-admin/src/client.ts", "qrp-admin/dist/client.js"],
+  ["qrp-admin/nui/src/app.ts", "qrp-admin/nui/app.js"],
+  ["qrp-items/src/server.ts", "qrp-items/dist/server.js"],
+  ["qrp-interiors/src/server.ts", "qrp-interiors/dist/server.js"],
+  ["qrp-interiors/src/client.ts", "qrp-interiors/dist/client.js"],
+  ["qrp-ai/src/server.ts", "qrp-ai/dist/server.js"],
+  ["qrp-commands/src/server.ts", "qrp-commands/dist/server.js"],
+  ["qrp-commands/src/client.ts", "qrp-commands/dist/client.js"],
+  ["qrp-vehicles/src/server.ts", "qrp-vehicles/dist/server.js"],
+  ["qrp-vehicles/src/client.ts", "qrp-vehicles/dist/client.js"],
+  ["qrp-menu/src/server.ts", "qrp-menu/dist/server.js"],
+  ["qrp-menu/src/client.ts", "qrp-menu/dist/client.js"],
+  ["qrp-menu/nui/src/app.ts", "qrp-menu/nui/app.js"],
 ];
 
 const nodeBundles = [

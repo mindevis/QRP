@@ -285,12 +285,19 @@ export function bindLogin(
 ) {
   let open = false;
   let busy = false;
+  let swallowKeyup = false;
   let signIn = () => {};
   const enter = (event: KeyboardEvent) => event.code === "Enter" || event.key === "Enter" || event.keyCode === 13;
   const openFrom = (event: KeyboardEvent) => {
     if (!enter(event) || !ready()) return;
     if (open) {
-      if (event.type !== "keydown" || event.repeat) return;
+      if (swallowKeyup && event.type === "keyup") {
+        swallowKeyup = false;
+        window.focus();
+        return;
+      }
+      if (event.repeat) return;
+      swallowKeyup = false;
       event.preventDefault();
       signIn();
       return;
@@ -299,6 +306,7 @@ export function bindLogin(
     if (!session) return;
     event.preventDefault();
     open = true;
+    swallowKeyup = event.type === "keydown";
     const view = buildLogin(session, locale());
     screen.classList.add("is-login");
     screen.append(view.root);
@@ -307,7 +315,12 @@ export function bindLogin(
       busy = true;
       void post("login").finally(() => { busy = false; });
     };
-    view.go.addEventListener("click", signIn);
+    const press = (event: Event) => {
+      event.preventDefault();
+      signIn();
+    };
+    view.go.addEventListener("pointerdown", press);
+    view.go.addEventListener("click", press);
     view.form.addEventListener("submit", (event) => {
       event.preventDefault();
       signIn();
